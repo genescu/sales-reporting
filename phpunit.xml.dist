@@ -10,6 +10,17 @@
          failOnNotice="true"
          displayDetailsOnTestsThatTriggerDeprecations="true"
          displayDetailsOnTestsThatTriggerWarnings="true">
+    <php>
+        <!-- Database settings exported in the shell must not change the tests: each one is
+             forced to empty (= not set) for the test run. EnvTest gives its own values via $_ENV. -->
+        <env name="DB_DRIVER" value="" force="true"/>
+        <env name="DB_SQLITE_PATH" value="" force="true"/>
+        <env name="DB_HOST" value="" force="true"/>
+        <env name="DB_PORT" value="" force="true"/>
+        <env name="DB_NAME" value="" force="true"/>
+        <env name="DB_USER" value="" force="true"/>
+        <env name="DB_PASS" value="" force="true"/>
+    </php>
     <testsuites>
         <testsuite name="Sales System">
             <directory>tests</directory>

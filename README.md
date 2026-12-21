@@ -157,7 +157,8 @@ vendor/bin/phpunit --exclude-group http         # 51 tests, without the built-in
 
 All tests pass on PHP 8.3 with fail-on-deprecation, notice, warning and risky enabled. They run on SQLite — in
 memory, plus a temporary file for an end-to-end run of the page and the endpoint on PHP's built-in server (group
-`http`). No static-analysis or style tool is configured in the repository yet.
+`http`). `DB_*` settings exported in your shell do not reach the tests: `phpunit.xml.dist` clears them for the
+test run. No static-analysis or style tool is configured in the repository yet.
 
 ---
 
