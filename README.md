@@ -1,72 +1,165 @@
 # sales-reporting
 
+![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8%20%7C%20MariaDB%2010.6%2B-4479A1?logo=mysql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
+![Composer](https://img.shields.io/badge/Composer-2-885630?logo=composer&logoColor=white)
+![PHPUnit](https://img.shields.io/badge/PHPUnit-11.5-3C9CD7)
+![License](https://img.shields.io/badge/License-MIT-green)
+
+---
+
+## Overview
+
 Imports sales from JSON into MySQL or SQLite and serves a filterable sales report with a running total.
 A framework-free PHP 8.3 example of a clean PDO layer, transactional import and a hardened JSON endpoint.
+
+| Entry point | Local URL |
+|-------------|-----------|
+| Report page | <http://localhost:8099/> |
+| JSON endpoint | <http://localhost:8099/handler.php> |
 
 ![Sales report filter page](docs/filter-page.png)
 
 Row 7 is a seeded XSS payload from the browser test: database values are rendered as text, never as HTML.
 
-## Features
+---
 
-- JSON import in one transaction: validated rows, all or nothing.
-- Filters by customer, product and price range; text filters match the start of a name, `%` and `_` are literal.
-- Read-only JSON endpoint (`handler.php`, GET only) behind a plain HTML page; the total is summed client-side.
-- MySQL or SQLite through the same PDO layer, chosen by one setting.
+## What it does
 
-## Stack
+- **JSON import in one transaction** — validated rows, all or nothing.
+- **Filters** — by customer, product and price range; text filters match the start of a name, `%` and `_` are
+  literal.
+- **Read-only JSON endpoint** — `handler.php`, GET only, behind a plain HTML page; the total is summed client-side.
+- **Two databases, one layer** — MySQL or SQLite through the same PDO layer, chosen by one setting.
+- **Safe by default** — prepared statements for every value; table names, column names and operators checked against
+  fixed lists; results written with `textContent` only; Content-Security-Policy without inline scripts; errors logged
+  on the server, a generic message in the browser (`APP_DEBUG=1` shows details locally).
 
-PHP 8.3+ (no PHP 8.4 deprecations) · PDO (MySQL 8 / MariaDB 10.6+ or SQLite) · Composer 2, PSR-4 ·
-vanilla JavaScript · PHPUnit 11.5
+---
 
-## Quick start
+## Tech Stack
 
-With SQLite, no database server needed:
+| Layer | Technology |
+|-------|-----------|
+| Language | PHP `>=8.3` with `ctype`, `json`, `mbstring`, `pdo` |
+| Database | PDO: MySQL 8 / MariaDB 10.6+ (`pdo_mysql`) or SQLite (`pdo_sqlite`) |
+| Autoloading | Composer 2, PSR-4 (`genescu\components\`) |
+| Frontend | Plain HTML, vanilla JavaScript, CSS |
+| Test tooling | PHPUnit `^11.5` (locked at 11.5.58) |
 
-```bash
-composer install
-cp .env.example .env          # then set DB_DRIVER=sqlite and DB_SQLITE_PATH=var/sales.sqlite
-mkdir -p var
-composer migrate              # creates the tables and imports src/imports/sales.json
-composer serve                # http://localhost:8099
+No framework and no runtime dependencies besides PHP extensions.
+
+---
+
+## Architecture
+
+```
+sales-reporting/
+├── app.php                     # Bootstrap for pages and migrations: autoloader and config
+├── config.php                  # Settings from the environment / .env
+├── .env.example                # Template for the local .env (never committed)
+├── serve.sh                    # Development server on localhost:8099
+├── docs/                       # Screenshot
+├── public_html/                # Web root
+│   ├── index.php               # Report page
+│   ├── handler.php             # JSON endpoint (GET only)
+│   └── assets/                 # filter.js, style.css
+├── src/
+│   ├── Database.php            # PDO layer: prepared statements, checked identifiers
+│   ├── DatabaseConfig.php      # MySQL / SQLite settings
+│   ├── Env.php                 # .env reader
+│   ├── exceptions/             # Typed exceptions
+│   ├── factories/              # Report table factory
+│   ├── http/                   # Request filter parsing
+│   ├── imports/                # Sample data (sales.json)
+│   ├── interfaces/             # Database and table contracts
+│   ├── managers/               # Schema and JSON import
+│   ├── migrations/             # Create tables, import sample data
+│   └── models/                 # Report query
+└── tests/                      # PHPUnit tests (SQLite)
 ```
 
-For MySQL set `DB_DRIVER=mysql` and `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` in `.env` instead.
-Variables already set in the environment win over `.env`. The import is all-or-nothing, so a second
-`composer migrate` fails on the existing sales by design.
+---
+
+## Requirements
+
+- PHP 8.3 or newer with `ctype`, `json`, `mbstring`, `pdo`, and `pdo_sqlite` (tests, SQLite) or `pdo_mysql` (MySQL)
+- Composer 2
+- MySQL 8 / MariaDB 10.6+ only if you use `DB_DRIVER=mysql`
+
+---
+
+## Installation
+
+### 1. Install dependencies
+
+```bash
+git clone https://github.com/genescu/sales-reporting.git
+cd sales-reporting
+composer install
+```
+
+### 2. Configure the database
+
+```bash
+cp .env.example .env
+```
+
+For SQLite (no database server needed), set in `.env`:
+
+```dotenv
+DB_DRIVER=sqlite
+DB_SQLITE_PATH=var/sales.sqlite
+```
+
+For MySQL set `DB_DRIVER=mysql` and `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` instead. Variables already
+set in the environment win over `.env`.
+
+### 3. Create the tables and import the sample data
+
+```bash
+mkdir -p var
+composer migrate              # "Data imported successfully (6 sales)."
+```
+
+The import is all-or-nothing, so a second `composer migrate` fails on the existing sales by design.
+
+### 4. Start the server
+
+```bash
+composer serve                # http://localhost:8099
+```
 
 ```bash
 curl "http://localhost:8099/handler.php?customer=Erika&price_min=20&price_max=50"
 ```
 
-## Tests and quality
+---
+
+## Development Commands
+
+| Command | Purpose |
+|---------|---------|
+| `composer install` | Install the development dependencies |
+| `composer migrate` | Create the tables and import `src/imports/sales.json` |
+| `composer serve` (or `bash serve.sh`) | PHP built-in server on `localhost:8099`, errors shown in the browser |
+| `composer test` | Run the PHPUnit suite |
+
+---
+
+## Testing
 
 ```bash
-composer test
+composer test                                   # 55 tests, 179 assertions
+vendor/bin/phpunit --exclude-group http         # 51 tests, without the built-in-server run
 ```
 
-39 PHPUnit tests (71 assertions), all passing on PHP 8.3 with fail-on-deprecation, notice, warning and risky
-enabled. They run on SQLite — in memory, plus a temporary file for an end-to-end run of the page and the endpoint on
-PHP's built-in server (`--exclude-group http` skips that one).
+All tests pass on PHP 8.3 with fail-on-deprecation, notice, warning and risky enabled. They run on SQLite — in
+memory, plus a temporary file for an end-to-end run of the page and the endpoint on PHP's built-in server (group
+`http`). No static-analysis or style tool is configured in the repository yet.
 
-## Security
-
-- No credentials in the code: settings come from the environment or the untracked `.env`.
-- Prepared statements for every value; table names, column names and operators are checked against fixed lists.
-- Results are written with `textContent` only; Content-Security-Policy without inline scripts.
-- Errors are logged on the server; the browser gets a generic message (`APP_DEBUG=1` shows details locally).
-
-## Project structure
-
-```text
-config.php, src/Env.php, src/DatabaseConfig.php   settings from the environment / .env
-src/Database.php                                  PDO layer: prepared statements, checked identifiers
-src/managers/                                     schema and JSON import
-src/models/, src/http/, src/factories/            report query and request filters
-src/migrations/                                   create tables, import sample data
-public_html/                                      page, JSON endpoint, JS and CSS
-tests/                                            PHPUnit tests (SQLite)
-```
+---
 
 ## License
 
