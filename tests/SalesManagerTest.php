@@ -48,6 +48,7 @@ final class SalesManagerTest extends SqliteTestCase
         self::assertNotEmpty($rows);
 
         $idByMail = [];
+
         foreach ($rows as $row) {
             self::assertIsArray($row);
             self::assertNotNull($row['customer_id'], 'sale without customer_id');

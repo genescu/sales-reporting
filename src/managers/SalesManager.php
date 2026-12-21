@@ -91,6 +91,7 @@ final readonly class SalesManager
     private function customerId(string $name, string $mail): int
     {
         $existing = $this->database->filter(self::CUSTOMER_TABLE, ['customer_mail' => ['=' => $mail]]);
+
         if ($existing !== []) {
             return (int) $existing[0]['customer_id'];
         }
