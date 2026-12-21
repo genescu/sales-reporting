@@ -1,29 +1,26 @@
-<?php declare(strict_types=1);
-namespace genescu\components\factories;
-use genescu\components\models\SalesTable;
-use genescu\components\MySQLDatabase;
+<?php
 
-class SalesTableFactory
+declare(strict_types=1);
+
+namespace genescu\components\factories;
+
+use genescu\components\Database;
+use genescu\components\models\SalesTable;
+
+final class SalesTableFactory
 {
-    /**
-     * @var null
-     */
-    private static $instance;
-    private  $salesTable;
+    private static ?self $instance = null;
+
+    private readonly SalesTable $salesTable;
 
     private function __construct()
     {
-        // Private constructor to prevent direct instantiation
-        $dbConnection = MySQLDatabase::getInstance();
-        $this->salesTable = new SalesTable($dbConnection);
+        $this->salesTable = new SalesTable(Database::getInstance());
     }
 
-    public static function getInstance(): SalesTableFactory
+    public static function getInstance(): self
     {
-        if (!self::$instance) {
-            self::$instance = new self();
-        }
-        return self::$instance;
+        return self::$instance ??= new self();
     }
 
     public function getSalesTable(): SalesTable

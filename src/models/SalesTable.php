@@ -1,27 +1,29 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
+
 namespace genescu\components\models;
-use genescu\components\MySQLDatabase;
+
+use genescu\components\Database;
 
 class SalesTable
 {
-    private $dbConnection;
-    private $tableName = 'sale';
+    private const TABLE_NAME = 'sale';
 
-    public function __construct(MySQLDatabase $dbConnection)
+    public function __construct(private readonly Database $database)
     {
-        $this->dbConnection = $dbConnection;
-        $this->dbConnection->useDatabase();
-        $this->dbConnection->setTable($this->tableName);
+        $this->database->useDatabase();
+        $this->database->setTable(self::TABLE_NAME);
     }
 
+    /**
+     * @param array<string, array<string, scalar>> $criteria column => [operator => value]
+     * @return list<array<string, mixed>>
+     */
     public function filter(array $criteria): array
     {
-        return $this->getFilteredSales($criteria);
-    }
+        $this->database->setTable(self::TABLE_NAME); // the shared Database may have been pointed elsewhere
 
-    private function getFilteredSales(array $criteria): array
-    {
-        $filteredSales = $this->dbConnection->filter($criteria);
-        return is_array($filteredSales) ? $filteredSales : [];
+        return $this->database->filter($criteria);
     }
 }
