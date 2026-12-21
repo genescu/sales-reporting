@@ -1,62 +1,74 @@
 <?php
 
-use genescu\components\models\SalesTable;
-use PHPUnit\Framework\TestCase;
+declare(strict_types=1);
 
-class SalesTableTest extends TestCase
+namespace genescu\components\tests;
+
+use genescu\components\http\SalesFilterRequest;
+use genescu\components\models\SalesTable;
+
+final class SalesTableTest extends SqliteTestCase
 {
-    protected $salesTable;
+    private SalesTable $salesTable;
 
     protected function setUp(): void
     {
-        // Mock the MySQLDatabase object
-        $mockDatabase = $this->getMockBuilder('genescu\components\MySQLDatabase')
-            ->disableOriginalConstructor()
-            ->getMock();
-
-        // Create an instance of SalesTable with the mock database object
-        $this->salesTable = new SalesTable($mockDatabase);
+        parent::setUp();
+        $this->importSampleSales();
+        $this->salesTable = new SalesTable($this->database);
     }
 
-    public function testFilterMethodReturnsArray()
+    public function testFilterByCustomerPrefix(): void
     {
-        // Define some sample criteria
-        $criteria = [
-            'customer_name' => 'John Doe',
-            'product_name' => 'Product A'
-        ];
+        $rows = $this->salesTable->filter(SalesFilterRequest::toCriteria(['customer' => 'Erika']));
 
-        // Call the filter method
-        $result = $this->salesTable->filter($criteria);
-
-        // Assert that the result is an array
-        $this->assertIsArray($result);
+        self::assertNotEmpty($rows);
+        foreach ($rows as $row) {
+            self::assertStringStartsWith('Erika', $row['customer_name']);
+        }
     }
 
-    public function testFilterMethodWithNoCriteria()
+    public function testFilterByProductPrefix(): void
     {
-        // Call the filter method with no criteria
-        $result = $this->salesTable->filter([]);
+        $rows = $this->salesTable->filter(SalesFilterRequest::toCriteria(['product' => 'Refactoring']));
 
-        // Assert that the result is an array
-        $this->assertIsArray($result);
-
-        // Assert that the result contains at least one element
-        $this->assertNotEmpty($result);
+        self::assertSame(['Refactoring: Improving the Design of Existing Code'], array_values(array_unique(array_column($rows, 'product_name'))));
     }
 
-    public function testFilterMethodReturnsEmptyArray()
+    public function testEmptyTextFiltersReturnAllSales(): void
     {
-        // Define some sample criteria that do not match any records
-        $criteria = [
-            'customer_name' => 'Nonexistent Customer',
-            'product_name' => 'Nonexistent Product'
-        ];
+        // What the browser sends when every field is empty.
+        $rows = $this->salesTable->filter(SalesFilterRequest::toCriteria(
+            ['customer' => '', 'product' => '', 'price_min' => '', 'price_max' => '']
+        ));
 
-        // Call the filter method
-        $result = $this->salesTable->filter($criteria);
+        self::assertCount($this->countSales(), $rows);
+    }
 
-        // Assert that the result is an empty array
-        $this->assertEmpty($result);
+    public function testFilterByPriceRange(): void
+    {
+        $rows = $this->salesTable->filter(SalesFilterRequest::toCriteria(
+            ['customer' => '', 'price_min' => '20', 'price_max' => '30']
+        ));
+
+        self::assertNotEmpty($rows);
+        foreach ($rows as $row) {
+            self::assertGreaterThanOrEqual(20, (float) $row['product_price']);
+            self::assertLessThanOrEqual(30, (float) $row['product_price']);
+        }
+    }
+
+    public function testNoMatchReturnsEmptyArray(): void
+    {
+        $rows = $this->salesTable->filter(SalesFilterRequest::toCriteria(
+            ['customer' => 'Nonexistent Customer', 'product' => 'Nonexistent Product']
+        ));
+
+        self::assertSame([], $rows);
+    }
+
+    public function testNoCriteriaReturnsEmptyArray(): void
+    {
+        self::assertSame([], $this->salesTable->filter([]));
     }
 }
