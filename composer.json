@@ -1,7 +1,7 @@
 {
     "name": "genescu/php-sales-system",
     "description": "Small PHP sales system: imports sales from JSON into MySQL and filters them in the browser.",
-    "license": "proprietary",
+    "license": "MIT",
     "type": "project",
     "require": {
         "php": ">=8.3",
