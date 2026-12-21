@@ -114,6 +114,7 @@ final class HttpTest extends TestCase
             self::assertIsArray($row);
             self::assertIsString($row['customer_name'] ?? null);
             self::assertStringStartsWith('Erika', $row['customer_name']);
+            self::assertNotNull($row['customer_id'] ?? null, 'customer_id must be filled');
         }
     }
 

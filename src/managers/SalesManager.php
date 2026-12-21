@@ -9,6 +9,9 @@ use genescu\components\exceptions\InvalidSalesDataException;
 
 /**
  * Imports sales from a JSON file into the sale table in one transaction (all or nothing).
+ *
+ * The JSON has no customer id: each sale is linked to the customer row with the same mail
+ * address, which is created on first use.
  */
 final readonly class SalesManager
 {
@@ -24,6 +27,8 @@ final readonly class SalesManager
     ];
 
     private const string TABLE = 'sale';
+
+    private const string CUSTOMER_TABLE = 'customer';
 
     public function __construct(private Database $database)
     {
@@ -65,7 +70,9 @@ final readonly class SalesManager
 
         try {
             foreach ($sales as $sale) {
-                $this->database->insert(self::TABLE, array_intersect_key($sale, self::EXPECTED_KEYS));
+                $row = array_intersect_key($sale, self::EXPECTED_KEYS);
+                $row['customer_id'] = $this->customerId($sale['customer_name'], $sale['customer_mail']);
+                $this->database->insert(self::TABLE, $row);
             }
 
             $this->database->commit();
@@ -76,6 +83,21 @@ final readonly class SalesManager
         }
 
         return count($sales);
+    }
+
+    /**
+     * The id of the customer with this mail address; the customer is created when missing.
+     */
+    private function customerId(string $name, string $mail): int
+    {
+        $existing = $this->database->filter(self::CUSTOMER_TABLE, ['customer_mail' => ['=' => $mail]]);
+        if ($existing !== []) {
+            return (int) $existing[0]['customer_id'];
+        }
+
+        $this->database->insert(self::CUSTOMER_TABLE, ['customer_name' => $name, 'customer_mail' => $mail]);
+
+        return (int) $this->database->getConnection()->lastInsertId();
     }
 
     /**

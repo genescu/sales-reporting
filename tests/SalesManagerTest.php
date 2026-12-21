@@ -35,6 +35,34 @@ final class SalesManagerTest extends SqliteTestCase
         self::assertSame($expected, $this->countSales());
     }
 
+    public function testEverySaleIsLinkedToOneCustomerPerMailAddress(): void
+    {
+        $this->importSampleSales();
+
+        $statement = $this->database->getConnection()->query(
+            'SELECT s.customer_id, s.customer_name, s.customer_mail, c.customer_name AS name, c.customer_mail AS mail
+             FROM sale s LEFT JOIN customer c ON c.customer_id = s.customer_id'
+        );
+        self::assertNotFalse($statement);
+        $rows = $statement->fetchAll(\PDO::FETCH_ASSOC);
+        self::assertNotEmpty($rows);
+
+        $idByMail = [];
+        foreach ($rows as $row) {
+            self::assertIsArray($row);
+            self::assertNotNull($row['customer_id'], 'sale without customer_id');
+            self::assertSame($row['customer_mail'], $row['mail']);
+            self::assertSame($row['customer_name'], $row['name']);
+            self::assertIsString($row['customer_mail']);
+            $idByMail[$row['customer_mail']] ??= $row['customer_id'];
+            self::assertSame($idByMail[$row['customer_mail']], $row['customer_id'], 'one id per mail address');
+        }
+
+        $customers = $this->database->getConnection()->query('SELECT COUNT(*) FROM customer');
+        self::assertNotFalse($customers);
+        self::assertSame(\count($idByMail), (int) $customers->fetchColumn());
+    }
+
     public function testMissingFileIsRejected(): void
     {
         $this->expectException(InvalidSalesDataException::class);
