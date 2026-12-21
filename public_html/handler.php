@@ -1,40 +1,31 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 use genescu\components\factories\SalesTableFactory;
+use genescu\components\http\SalesFilterRequest;
 
 require_once __DIR__ . '/../app.php';
 
-// Initialize the SalesTableFactory
-$salesTableFactory = SalesTableFactory::getInstance();
-$salesTable = $salesTableFactory->getSalesTable();
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
 
-// Initialize the filter array
-$filter = [];
-
-// Check for customer filter
-if (isset($_GET['customer'])) {
-    $filter['customer_name']['LIKE%'] = $_GET['customer'];
+// Read-only endpoint: it changes no data, so it needs no CSRF token, but it accepts GET only.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+    http_response_code(405);
+    header('Allow: GET');
+    echo json_encode(['error' => 'Method not allowed']);
+    exit;
 }
 
-// Check for product filter
-if (isset($_GET['product'])) {
-    $filter['product_name']['LIKE%'] = $_GET['product'];
+try {
+    $salesTable = SalesTableFactory::getInstance()->getSalesTable();
+    $filteredSales = $salesTable->filter(SalesFilterRequest::toCriteria($_GET));
+    echo json_encode($filteredSales, JSON_THROW_ON_ERROR);
+} catch (Throwable $e) {
+    // Details go to the server log only; the browser gets a generic message.
+    error_log('handler.php: ' . $e::class . ': ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['error' => 'The sales could not be loaded.']);
 }
-
-// Check for minimum price filter
-if (isset($_GET['price_min']) && (int)$_GET['price_min'] > 0) {
-    $filter['product_price']['>='] = (int)$_GET['price_min'];
-}
-
-// Check for maximum price filter
-if (isset($_GET['price_max']) && (int)$_GET['price_max'] > 0) {
-    $filter['product_price']['<='] = (int)$_GET['price_max'];
-}
-
-$filteredSales = $salesTable->filter($filter);
-
-// Set Content-Type header to application/json
-header('Content-Type: application/json');
-
-// Output the JSON encoded filtered data
-echo json_encode($filteredSales);

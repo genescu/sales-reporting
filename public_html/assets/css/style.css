@@ -29,3 +29,13 @@ td {
     margin-top: 1em;
     margin-bottom: 1em;
 }
+
+/* Wide result table scrolls inside its box on small screens; the page itself does not scroll sideways */
+.table-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+#form-filter input {
+    max-width: 100%;
+}
