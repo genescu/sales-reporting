@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class SqliteTestCase extends TestCase
 {
-    protected const SALES_JSON = __DIR__ . '/../src/imports/sales.json';
+    protected const SALES_JSON = __DIR__.'/../src/imports/sales.json';
 
     protected Database $database;
 
@@ -32,6 +32,42 @@ abstract class SqliteTestCase extends TestCase
 
     protected function countSales(): int
     {
-        return (int) $this->database->getConnection()->query('SELECT COUNT(*) FROM sale')->fetchColumn();
+        $count = $this->column('SELECT COUNT(*) FROM sale')[0] ?? null;
+        self::assertIsInt($count);
+
+        return $count;
+    }
+
+    /**
+     * The first column of every row a query returns.
+     *
+     * @return list<mixed>
+     */
+    protected function column(string $sql): array
+    {
+        $statement = $this->database->getConnection()->query($sql);
+        self::assertNotFalse($statement);
+
+        return array_values($statement->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * One string column of every row, failing the test on a value of another type.
+     *
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return list<string>
+     */
+    protected static function strings(array $rows, string $column): array
+    {
+        $values = [];
+
+        foreach ($rows as $row) {
+            $value = $row[$column] ?? null;
+            self::assertIsString($value);
+            $values[] = $value;
+        }
+
+        return $values;
     }
 }

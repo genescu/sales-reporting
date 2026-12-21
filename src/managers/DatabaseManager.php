@@ -10,9 +10,9 @@ use genescu\components\DatabaseConfig;
 /**
  * Creates the database and the product, customer and sale tables (idempotent).
  */
-final class DatabaseManager
+final readonly class DatabaseManager
 {
-    public function __construct(private readonly Database $database)
+    public function __construct(private Database $database)
     {
     }
 

@@ -10,7 +10,6 @@ use genescu\components\managers\DatabaseManager;
 use genescu\components\managers\SalesManager;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 /**
  * End to end: the built-in PHP server serves public_html with a SQLite database
@@ -20,7 +19,7 @@ use RuntimeException;
 final class HttpTest extends TestCase
 {
     /** @var resource|null */
-    private static $server = null;
+    private static $server;
     private static string $baseUrl = '';
     private static string $databaseFile = '';
 
@@ -29,41 +28,52 @@ final class HttpTest extends TestCase
         self::$databaseFile = (string) tempnam(sys_get_temp_dir(), 'sales-http');
         $database = new Database(DatabaseConfig::sqlite(self::$databaseFile));
         (new DatabaseManager($database))->createAll();
-        (new SalesManager($database))->importSalesData(__DIR__ . '/../src/imports/sales.json');
+        (new SalesManager($database))->importSalesData(__DIR__.'/../src/imports/sales.json');
 
         $root = dirname(__DIR__);
-        $env = ['DB_DRIVER' => 'sqlite', 'DB_SQLITE_PATH' => self::$databaseFile, 'APP_DEBUG' => '0',
+        $env = ['DB_DRIVER' => 'sqlite', 'DB_SQLITE_PATH' => self::$databaseFile,
             'PATH' => (string) getenv('PATH')];
 
-        for ($attempt = 0; $attempt < 5 && self::$server === null; $attempt++) {
+        for ($attempt = 0; $attempt < 5 && self::$server === null; ++$attempt) {
             $port = random_int(20000, 29999);
-            $process = proc_open(
-                [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root . '/public_html'],
+            // The end-to-end test needs a real server process; nothing else in the project starts one.
+            $process = proc_open( // @phpstan-ignore disallowed.function
+                [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root.'/public_html'],
                 [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
                 $pipes,
                 $root,
                 $env
             );
+
             if (!is_resource($process)) {
                 continue;
             }
-            for ($i = 0; $i < 50; $i++) {
-                $socket = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
+            // A refused connection is the expected answer until the server listens: no warning for it.
+            set_error_handler(static fn (): bool => true);
+
+            for ($i = 0; $i < 50 && self::$server === null; ++$i) {
+                $socket = fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
+
                 if ($socket !== false) {
                     fclose($socket);
                     self::$server = $process;
-                    self::$baseUrl = "http://127.0.0.1:$port";
+                    self::$baseUrl = 'http://127.0.0.1:'.$port;
+
                     break;
                 }
+
                 usleep(100_000);
             }
+
+            restore_error_handler();
+
             if (self::$server === null) {
                 proc_terminate($process);
             }
         }
 
         if (self::$server === null) {
-            throw new RuntimeException('Could not start the PHP built-in server.');
+            self::fail('Could not start the PHP built-in server.');
         }
     }
 
@@ -74,7 +84,10 @@ final class HttpTest extends TestCase
             proc_close(self::$server);
             self::$server = null;
         }
-        @unlink(self::$databaseFile);
+
+        if (is_file(self::$databaseFile)) {
+            unlink(self::$databaseFile);
+        }
     }
 
     public function testIndexPageHasTheFormAndASecurityPolicy(): void
@@ -94,8 +107,12 @@ final class HttpTest extends TestCase
         self::assertSame(200, $status);
         self::assertMatchesRegularExpression('#^content-type: application/json#mi', $headers);
         $rows = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($rows);
         self::assertNotEmpty($rows);
+
         foreach ($rows as $row) {
+            self::assertIsArray($row);
+            self::assertIsString($row['customer_name'] ?? null);
             self::assertStringStartsWith('Erika', $row['customer_name']);
         }
     }
@@ -121,8 +138,8 @@ final class HttpTest extends TestCase
     private function get(string $path, string $method = 'GET'): array
     {
         $context = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => 5]]);
-        $body = (string) file_get_contents(self::$baseUrl . $path, false, $context);
-        $headers = implode("\n", $http_response_header ?? []);
+        $body = (string) file_get_contents(self::$baseUrl.$path, false, $context);
+        $headers = implode("\n", $http_response_header);
         preg_match('#^HTTP/\S+ (\d{3})#', $headers, $match);
 
         return [(int) ($match[1] ?? 0), $headers, $body];

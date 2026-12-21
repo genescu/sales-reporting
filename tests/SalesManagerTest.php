@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace genescu\components\tests;
 
+use genescu\components\exceptions\InvalidSalesDataException;
 use genescu\components\managers\SalesManager;
-use InvalidArgumentException;
-use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class SalesManagerTest extends SqliteTestCase
@@ -21,12 +20,16 @@ final class SalesManagerTest extends SqliteTestCase
 
     protected function tearDown(): void
     {
-        @unlink($this->file);
+        if (is_file($this->file)) {
+            unlink($this->file);
+        }
     }
 
     public function testImportsTheSampleFile(): void
     {
-        $expected = count(json_decode((string) file_get_contents(self::SALES_JSON), true));
+        $sales = json_decode((string) file_get_contents(self::SALES_JSON), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($sales);
+        $expected = \count($sales);
 
         self::assertSame($expected, $this->importSampleSales());
         self::assertSame($expected, $this->countSales());
@@ -34,14 +37,30 @@ final class SalesManagerTest extends SqliteTestCase
 
     public function testMissingFileIsRejected(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        (new SalesManager($this->database))->importSalesData($this->file . '.missing');
+        $this->expectException(InvalidSalesDataException::class);
+        (new SalesManager($this->database))->importSalesData($this->file.'.missing');
+    }
+
+    public function testJsonThatIsNotAListIsRejected(): void
+    {
+        file_put_contents($this->file, '{"sale_id": "1"}');
+        $this->expectException(InvalidSalesDataException::class);
+        $this->expectExceptionMessage('The JSON file must contain a list of sales.');
+        (new SalesManager($this->database))->importSalesData($this->file);
+    }
+
+    public function testSaleThatIsNotAnObjectIsRejected(): void
+    {
+        file_put_contents($this->file, '[1]');
+        $this->expectException(InvalidSalesDataException::class);
+        $this->expectExceptionMessage('Sale #0 is not an object.');
+        (new SalesManager($this->database))->importSalesData($this->file);
     }
 
     public function testInvalidJsonIsRejected(): void
     {
         file_put_contents($this->file, '[{"sale_id": ');
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidSalesDataException::class);
         $this->expectExceptionMessage('Failed to decode JSON');
         (new SalesManager($this->database))->importSalesData($this->file);
     }
@@ -71,11 +90,12 @@ final class SalesManagerTest extends SqliteTestCase
     public function testInvalidSaleIsRejectedAndNothingIsImported(array $sale, string $message): void
     {
         file_put_contents($this->file, json_encode([$sale]));
+
         try {
             (new SalesManager($this->database))->importSalesData($this->file);
             self::fail('Expected an exception.');
-        } catch (InvalidArgumentException $e) {
-            self::assertStringContainsString($message, $e->getMessage());
+        } catch (InvalidSalesDataException $invalidSalesDataException) {
+            self::assertStringContainsString($message, $invalidSalesDataException->getMessage());
         }
         self::assertSame(0, $this->countSales());
     }
@@ -91,8 +111,8 @@ final class SalesManagerTest extends SqliteTestCase
         try {
             (new SalesManager($this->database))->importSalesData($this->file);
             self::fail('Expected a database error.');
-        } catch (PDOException) {
-            // expected: duplicate primary key
+        } catch (\PDOException $pdoException) {
+            self::assertStringContainsString('UNIQUE', $pdoException->getMessage()); // duplicate primary key
         }
 
         self::assertSame(0, $this->countSales());

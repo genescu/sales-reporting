@@ -7,13 +7,14 @@ namespace genescu\components\interfaces;
 interface TableInterface
 {
     /**
-     * @param array<string, scalar|null> $data
+     * @param array<string, scalar|null> $data column => value
      */
-    public function insert(array $data): void;
+    public function insert(string $table, array $data): void;
 
     /**
-     * @param array<string, array<string, scalar>> $criteria
+     * @param array<array-key, array<array-key, scalar>> $criteria column => [operator => value]
+     *
      * @return list<array<string, mixed>>
      */
-    public function filter(array $criteria): array;
+    public function filter(string $table, array $criteria): array;
 }

@@ -23,8 +23,9 @@ final class SalesTableTest extends SqliteTestCase
         $rows = $this->salesTable->filter(SalesFilterRequest::toCriteria(['customer' => 'Erika']));
 
         self::assertNotEmpty($rows);
-        foreach ($rows as $row) {
-            self::assertStringStartsWith('Erika', $row['customer_name']);
+
+        foreach (self::strings($rows, 'customer_name') as $customer) {
+            self::assertStringStartsWith('Erika', $customer);
         }
     }
 
@@ -32,7 +33,7 @@ final class SalesTableTest extends SqliteTestCase
     {
         $rows = $this->salesTable->filter(SalesFilterRequest::toCriteria(['product' => 'Refactoring']));
 
-        self::assertSame(['Refactoring: Improving the Design of Existing Code'], array_values(array_unique(array_column($rows, 'product_name'))));
+        self::assertSame(['Refactoring: Improving the Design of Existing Code'], array_values(array_unique(self::strings($rows, 'product_name'))));
     }
 
     public function testEmptyTextFiltersReturnAllSales(): void
@@ -52,7 +53,9 @@ final class SalesTableTest extends SqliteTestCase
         ));
 
         self::assertNotEmpty($rows);
+
         foreach ($rows as $row) {
+            self::assertIsNumeric($row['product_price']);
             self::assertGreaterThanOrEqual(20, (float) $row['product_price']);
             self::assertLessThanOrEqual(30, (float) $row['product_price']);
         }

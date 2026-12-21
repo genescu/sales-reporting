@@ -33,6 +33,8 @@ final class SalesFilterRequestTest extends TestCase
     {
         $criteria = SalesFilterRequest::toCriteria(['customer' => str_repeat('a', 1000)]);
 
-        self::assertSame(255, mb_strlen($criteria['customer_name']['LIKE%']));
+        $customer = $criteria['customer_name']['LIKE%'];
+        self::assertIsString($customer);
+        self::assertSame(255, mb_strlen($customer));
     }
 }

@@ -4,33 +4,36 @@ declare(strict_types=1);
 
 namespace genescu\components;
 
-use InvalidArgumentException;
+use genescu\components\exceptions\InvalidConfigurationException;
 
 /**
  * Connection settings, read from environment variables (see .env.example).
  */
-final class DatabaseConfig
+final readonly class DatabaseConfig
 {
-    public const DRIVER_MYSQL = 'mysql';
-    public const DRIVER_SQLITE = 'sqlite';
+    public const string DRIVER_MYSQL = 'mysql';
+
+    public const string DRIVER_SQLITE = 'sqlite';
 
     public function __construct(
-        public readonly string $driver,
-        public readonly string $database,
-        public readonly string $host = '',
-        public readonly int $port = 3306,
-        public readonly string $username = '',
+        public string $driver,
+        public string $database,
+        public string $host = '',
+        public int $port = 3306,
+        public string $username = '',
         #[\SensitiveParameter]
-        public readonly string $password = '',
+        public string $password = '',
     ) {
         if (!in_array($driver, [self::DRIVER_MYSQL, self::DRIVER_SQLITE], true)) {
-            throw new InvalidArgumentException('DB_DRIVER must be "mysql" or "sqlite".');
+            throw new InvalidConfigurationException('DB_DRIVER must be "mysql" or "sqlite".');
         }
+
         if ($driver === self::DRIVER_MYSQL && preg_match('/^[A-Za-z0-9_]+$/', $database) !== 1) {
-            throw new InvalidArgumentException('DB_NAME may contain only letters, digits and underscores.');
+            throw new InvalidConfigurationException('DB_NAME may contain only letters, digits and underscores.');
         }
+
         if ($driver === self::DRIVER_SQLITE && $database === '') {
-            throw new InvalidArgumentException('DB_SQLITE_PATH must not be empty.');
+            throw new InvalidConfigurationException('DB_SQLITE_PATH must not be empty.');
         }
     }
 
@@ -41,20 +44,30 @@ final class DatabaseConfig
 
     public static function fromEnvironment(string $projectRoot): self
     {
-        $driver = Env::get('DB_DRIVER', self::DRIVER_MYSQL) ?: self::DRIVER_MYSQL;
+        $driver = Env::get('DB_DRIVER') ?? '';
+
+        if ($driver === '') {
+            $driver = self::DRIVER_MYSQL;
+        }
 
         if ($driver === self::DRIVER_SQLITE) {
             $path = Env::required('DB_SQLITE_PATH');
+
             if ($path !== ':memory:' && !str_starts_with($path, '/')) {
-                $path = rtrim($projectRoot, '/') . '/' . $path;
+                $path = rtrim($projectRoot, '/').'/'.$path;
             }
 
             return self::sqlite($path);
         }
 
-        $port = Env::get('DB_PORT', '3306') ?: '3306';
+        $port = Env::get('DB_PORT') ?? '';
+
+        if ($port === '') {
+            $port = '3306';
+        }
+
         if (!ctype_digit($port)) {
-            throw new InvalidArgumentException('DB_PORT must be a number.');
+            throw new InvalidConfigurationException('DB_PORT must be a number.');
         }
 
         return new self(
