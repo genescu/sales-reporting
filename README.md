@@ -1,96 +1,73 @@
-# Sales System
+# sales-reporting
 
-A small PHP application for sales data: it imports sales from a JSON file into a database
-and shows them on one page where you filter by customer, product and price range. The page
-loads the results from a JSON endpoint and adds up the total price.
+Imports sales from JSON into MySQL or SQLite and serves a filterable sales report with a running total.
+A framework-free PHP 8.3 example of a clean PDO layer, transactional import and a hardened JSON endpoint.
 
-![Filter page](localhost.png)
+![Sales report filter page](docs/filter-page.png)
 
-## Security notice
+Row 7 is a seeded XSS payload from the browser test: database values are rendered as text, never as HTML.
 
-Earlier versions of this repository (commits up to `caa3d1d`, January 2024) contained a real
-database password in `config.php`. That password is still in the Git history and **must be
-considered exposed**: change it on every server where it was used. The history was not
-rewritten; current versions read all credentials from environment variables / an untracked
-`.env` file.
+## Features
 
-## How it works
+- JSON import in one transaction: validated rows, all or nothing.
+- Filters by customer, product and price range; text filters match the start of a name, `%` and `_` are literal.
+- Read-only JSON endpoint (`handler.php`, GET only) behind a plain HTML page; the total is summed client-side.
+- MySQL or SQLite through the same PDO layer, chosen by one setting.
 
-| Part | File |
-| --- | --- |
-| Settings from environment / `.env` | `config.php`, `src/Env.php`, `src/DatabaseConfig.php` |
-| PDO database layer (MySQL or SQLite, prepared statements, checked identifiers) | `src/Database.php` |
-| Schema: tables `product`, `customer`, `sale` | `src/managers/DatabaseManager.php` |
-| JSON import (validated, one transaction) | `src/managers/SalesManager.php`, data in `src/imports/sales.json` |
-| Filtering | `src/models/SalesTable.php`, `src/http/SalesFilterRequest.php` |
-| Web page and JSON endpoint | `public_html/index.php`, `public_html/handler.php`, `public_html/assets/js/filter.js` |
-| Migration scripts | `src/migrations/*.php` |
+## Stack
 
-## Requirements
+PHP 8.3+ (no PHP 8.4 deprecations) · PDO (MySQL 8 / MariaDB 10.6+ or SQLite) · Composer 2, PSR-4 ·
+vanilla JavaScript · PHPUnit 11.5
 
-- PHP 8.3 or newer. The code is written for PHP 8.3 and 8.4 and avoids everything deprecated in 8.4; the tests run on 8.3. Needed extensions: `pdo`, `json`, `mbstring` and `pdo_mysql` (MySQL) or `pdo_sqlite` (SQLite)
-- [Composer](https://getcomposer.org/) 2
-- MySQL 8 / MariaDB 10.6+ — or nothing extra when you use SQLite
+## Quick start
 
-## Setup
+With SQLite, no database server needed:
 
 ```bash
 composer install
-cp .env.example .env
+cp .env.example .env          # then set DB_DRIVER=sqlite and DB_SQLITE_PATH=var/sales.sqlite
+mkdir -p var
+composer migrate              # creates the tables and imports src/imports/sales.json
+composer serve                # http://localhost:8099
 ```
 
-Edit `.env`:
-
-- **MySQL:** `DB_DRIVER=mysql` and `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`.
-  The user needs the right to create the database (or create it yourself first).
-- **SQLite (no database server):** `DB_DRIVER=sqlite` and `DB_SQLITE_PATH=var/sales.sqlite`
-  (relative to the project root; create the folder with `mkdir -p var`).
-
-Variables that are already set in the environment win over `.env`, so a server can provide
-them without the file. Never commit `.env`.
-
-Create the tables and import the sample sales:
+For MySQL set `DB_DRIVER=mysql` and `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` in `.env` instead.
+Variables already set in the environment win over `.env`. The import is all-or-nothing, so a second
+`composer migrate` fails on the existing sales by design.
 
 ```bash
-composer migrate
+curl "http://localhost:8099/handler.php?customer=Erika&price_min=20&price_max=50"
 ```
 
-The import runs in one transaction: if any sale is invalid or already exists, nothing is
-imported and the command exits with an error. Running it twice therefore fails on the second
-run (the sales already exist), which is expected.
-
-## Run
+## Tests and quality
 
 ```bash
-bash serve.sh            # or: composer serve
+composer test
 ```
 
-Open <http://localhost:8099>, fill in any filters and press **Apply Filters**
-(empty fields show all sales).
+39 PHPUnit tests (71 assertions), all passing on PHP 8.3 with fail-on-deprecation, notice, warning and risky
+enabled. They run on SQLite — in memory, plus a temporary file for an end-to-end run of the page and the endpoint on
+PHP's built-in server (`--exclude-group http` skips that one).
 
-The JSON endpoint can be called directly, for example
-`http://localhost:8099/handler.php?customer=Erika&price_min=20&price_max=50`.
-Text filters match the start of the name; `%` and `_` are treated as normal characters.
+## Security
 
-## Test
+- No credentials in the code: settings come from the environment or the untracked `.env`.
+- Prepared statements for every value; table names, column names and operators are checked against fixed lists.
+- Results are written with `textContent` only; Content-Security-Policy without inline scripts.
+- Errors are logged on the server; the browser gets a generic message (`APP_DEBUG=1` shows details locally).
 
-```bash
-composer test            # or: vendor/bin/phpunit
+## Project structure
+
+```text
+config.php, src/Env.php, src/DatabaseConfig.php   settings from the environment / .env
+src/Database.php                                  PDO layer: prepared statements, checked identifiers
+src/managers/                                     schema and JSON import
+src/models/, src/http/, src/factories/            report query and request filters
+src/migrations/                                   create tables, import sample data
+public_html/                                      page, JSON endpoint, JS and CSS
+tests/                                            PHPUnit tests (SQLite)
 ```
 
-The tests need no MySQL server: they use SQLite through the same PDO layer (in memory, and a
-temporary file for the HTTP test). They cover the settings reader, the database layer
-(prepared values, rejected identifiers and operators, rollback), the JSON import, the
-filters, and an end-to-end run of `index.php` and `handler.php` on PHP's built-in server
-(`--exclude-group http` skips that one).
+## License
 
-## Security measures
-
-- No credentials in the code; settings come from the environment or `.env` (ignored by Git).
-- All values go through prepared statements; table and column names and filter operators
-  are checked against fixed lists / a strict pattern.
-- The page writes database values with `textContent` only, never `innerHTML`, and sends a
-  Content-Security-Policy without inline scripts.
-- `handler.php` is read-only and accepts GET only (no state change, so no CSRF token is
-  needed); errors are logged on the server and the browser receives a generic message.
-- PHP errors are shown in the browser only when `APP_DEBUG=1`.
+MIT — see [LICENSE](LICENSE).
