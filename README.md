@@ -28,7 +28,7 @@ rewritten; current versions read all credentials from environment variables / an
 
 ## Requirements
 
-- PHP 8.3 or 8.4 with the extensions `pdo`, `json`, `mbstring` and `pdo_mysql` (MySQL) or `pdo_sqlite` (SQLite)
+- PHP 8.3 or newer. The code is written for PHP 8.3 and 8.4 and avoids everything deprecated in 8.4; the tests run on 8.3. Needed extensions: `pdo`, `json`, `mbstring` and `pdo_mysql` (MySQL) or `pdo_sqlite` (SQLite)
 - [Composer](https://getcomposer.org/) 2
 - MySQL 8 / MariaDB 10.6+ — or nothing extra when you use SQLite
 
