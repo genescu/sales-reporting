@@ -1,0 +1,39 @@
+{
+    "name": "genescu/php-sales-system",
+    "description": "Small PHP sales system: imports sales from JSON into MySQL and filters them in the browser.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.3",
+        "ext-json": "*",
+        "ext-pdo": "*"
+    },
+    "suggest": {
+        "ext-pdo_mysql": "MySQL driver (DB_DRIVER=mysql)",
+        "ext-pdo_sqlite": "SQLite driver (DB_DRIVER=sqlite, used by the tests)"
+    },
+    "autoload": {
+        "psr-4": {
+            "genescu\\components\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "genescu\\components\\tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "scripts": {
+        "serve": "php -S localhost:8099 -t public_html",
+        "migrate": [
+            "php src/migrations/2024_01_0001_create_database_tables.php",
+            "php src/migrations/2024_01_0002_import_sales.php"
+        ],
+        "test": "phpunit"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    }
+}

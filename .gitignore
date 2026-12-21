@@ -1,0 +1,6 @@
+# Local settings with credentials: never commit.
+.env
+/vendor/
+/var/
+.phpunit.cache/
+.idea/
