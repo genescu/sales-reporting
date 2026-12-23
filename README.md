@@ -34,7 +34,7 @@ Row 7 is a seeded XSS payload from the browser test: database values are rendere
 - **Two databases, one layer** — MySQL or SQLite through the same PDO layer, chosen by one setting.
 - **Safe by default** — prepared statements for every value; table names, column names and operators checked against
   fixed lists; results written with `textContent` only; Content-Security-Policy without inline scripts; errors logged
-  on the server, a generic message in the browser (`APP_DEBUG=1` shows details locally).
+  on the server, a generic message in the browser (`composer serve` shows PHP errors locally).
 
 ---
 
