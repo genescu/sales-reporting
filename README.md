@@ -21,7 +21,7 @@ A framework-free PHP 8.3 example of a clean PDO layer, transactional import and 
 
 ![Sales report filter page](docs/filter-page.png)
 
-Row 7 is a seeded XSS payload from the browser test: database values are rendered as text, never as HTML.
+The report page with the 6 sample sales; every database value is written as text (`textContent`), never as HTML.
 
 ---
 
