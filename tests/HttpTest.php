@@ -118,6 +118,24 @@ final class HttpTest extends TestCase
         }
     }
 
+    public function testHandlerEncodesAngleBracketsInJson(): void
+    {
+        (new Database(DatabaseConfig::sqlite(self::$databaseFile)))->insert('sale', [
+            'sale_id' => 900, 'customer_name' => '<b>Tag</b>', 'customer_mail' => 'tag@example.com',
+            'product_id' => 1, 'product_name' => 'Book', 'product_price' => '1.00', 'sale_date' => '2024-01-02 03:04:05',
+        ]);
+
+        [$status, , $body] = $this->get('/handler.php?customer='.rawurlencode('<b>'));
+
+        self::assertSame(200, $status);
+        self::assertStringNotContainsString('<', $body);
+        self::assertStringContainsString('\\u003Cb\\u003ETag\\u003C\\/b\\u003E', $body);
+        $rows = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($rows);
+        self::assertIsArray($rows[0] ?? null);
+        self::assertSame('<b>Tag</b>', $rows[0]['customer_name'] ?? null);
+    }
+
     public function testHandlerRejectsPost(): void
     {
         [$status] = $this->get('/handler.php', 'POST');

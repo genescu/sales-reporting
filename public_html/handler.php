@@ -23,7 +23,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
 try {
     $salesTable = SalesTableFactory::getInstance()->getSalesTable();
     $filteredSales = $salesTable->filter(SalesFilterRequest::toCriteria($_GET));
-    echo json_encode($filteredSales, JSON_THROW_ON_ERROR);
+    // JSON_HEX_TAG: no raw < or > in the body, even if a client ever treats it as HTML.
+    echo json_encode($filteredSales, JSON_THROW_ON_ERROR | JSON_HEX_TAG);
 } catch (Throwable $throwable) {
     // Details go to the server log only; the browser gets a generic message.
     error_log('handler.php: '.$throwable::class.': '.$throwable->getMessage());

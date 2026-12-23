@@ -77,7 +77,7 @@ sales-reporting/
 │   ├── managers/               # Schema and JSON import
 │   ├── migrations/             # Create tables, import sample data
 │   └── models/                 # Report query
-└── tests/                      # PHPUnit tests (SQLite)
+└── tests/                      # PHPUnit tests (SQLite; optional MySQL group)
 ```
 
 ---
@@ -151,14 +151,18 @@ curl "http://localhost:8099/handler.php?customer=Erika&price_min=20&price_max=50
 ## Testing
 
 ```bash
-composer test                                   # 55 tests, 179 assertions
-vendor/bin/phpunit --exclude-group http         # 51 tests, without the built-in-server run
+composer test                                   # 60 tests, 185 assertions (4 MySQL tests skipped)
+vendor/bin/phpunit --exclude-group http --exclude-group mysql   # 51 tests, SQLite in memory only
+TEST_MYSQL_HOST=127.0.0.1 TEST_MYSQL_USER=sales_test TEST_MYSQL_PASS=… \
+  vendor/bin/phpunit --group mysql              # 4 tests against a real MySQL / MariaDB
 ```
 
 All tests pass on PHP 8.3 with fail-on-deprecation, notice, warning and risky enabled. They run on SQLite — in
 memory, plus a temporary file for an end-to-end run of the page and the endpoint on PHP's built-in server (group
-`http`). `DB_*` settings exported in your shell do not reach the tests: `phpunit.xml.dist` clears them for the
-test run. No static-analysis or style tool is configured in the repository yet.
+`http`). The `mysql` group runs schema, import, rollback and filters against a real server (tested on MariaDB
+10.11); it drops and recreates `TEST_MYSQL_DATABASE` (default `sales_system_test`, the name must end in `_test`)
+and is skipped when `TEST_MYSQL_HOST` is not set. `DB_*` settings exported in your shell do not reach the tests:
+`phpunit.xml.dist` clears them for the test run. No static-analysis or style tool is configured in the repository yet.
 
 ---
 

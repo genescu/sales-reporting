@@ -1,5 +1,7 @@
-# Local settings with credentials: never commit.
+# Local settings with credentials, in every variant (.env, .env.local, .env.prod …): never commit.
 .env
+.env.*
+!.env.example
 /vendor/
 /var/
 .phpunit.cache/
