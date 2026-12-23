@@ -136,8 +136,8 @@ final class EnvTest extends TestCase
         $_ENV['DB_HOST'] = 'db.example';
         $_ENV['DB_PORT'] = '3307';
         $_ENV['DB_NAME'] = 'crm_bookshop';
-        $_ENV['DB_USER'] = 'sales';
-        $_ENV['DB_PASS'] = 'not-a-real-password';
+        $_ENV['DB_USER'] = 'demo_user';
+        $_ENV['DB_PASS'] = 'demo_password';
 
         $config = DatabaseConfig::fromEnvironment('/project');
 
@@ -145,10 +145,10 @@ final class EnvTest extends TestCase
         self::assertSame('db.example', $config->host);
         self::assertSame(3307, $config->port);
         self::assertSame('crm_bookshop', $config->database);
-        self::assertSame('sales', $config->username);
-        self::assertSame('not-a-real-password', $config->password);
+        self::assertSame('demo_user', $config->username);
+        self::assertSame('demo_password', $config->password);
         self::assertSame('***', $config->__debugInfo()['password']);
-        self::assertStringNotContainsString('not-a-real-password', (string) json_encode($config->__debugInfo()));
+        self::assertStringNotContainsString('demo_password', (string) json_encode($config->__debugInfo()));
     }
 
     public function testMysqlDefaultsPortAndEmptyPassword(): void

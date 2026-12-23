@@ -113,8 +113,18 @@ DB_DRIVER=sqlite
 DB_SQLITE_PATH=var/sales.sqlite
 ```
 
-For MySQL set `DB_DRIVER=mysql` and `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` instead. Variables already
-set in the environment win over `.env`.
+For MySQL keep `DB_DRIVER=mysql` and replace the example values from `.env.example` with your own server's settings:
+
+```dotenv
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=demo_sales
+DB_USER=demo_user
+DB_PASS=demo_password
+```
+
+The code reads these settings from `.env`; `demo_user` and `demo_password` are placeholders, not a working login.
+Variables already set in the environment win over `.env`.
 
 ### 3. Create the tables and import the sample data
 
@@ -153,7 +163,7 @@ curl "http://localhost:8099/handler.php?customer=Erika&price_min=20&price_max=50
 ```bash
 composer test                                   # 60 tests, 185 assertions (4 MySQL tests skipped)
 vendor/bin/phpunit --exclude-group http --exclude-group mysql   # 51 tests, SQLite in memory only
-TEST_MYSQL_HOST=127.0.0.1 TEST_MYSQL_USER=sales_test TEST_MYSQL_PASS=… \
+TEST_MYSQL_HOST=127.0.0.1 TEST_MYSQL_USER=demo_user TEST_MYSQL_PASS=demo_password \
   vendor/bin/phpunit --group mysql              # 4 tests against a real MySQL / MariaDB
 ```
 

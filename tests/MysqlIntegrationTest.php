@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * The same layer against a real MySQL / MariaDB server. Skipped unless TEST_MYSQL_HOST is set:
  *
- *     TEST_MYSQL_HOST=127.0.0.1 TEST_MYSQL_USER=sales_test TEST_MYSQL_PASS=… vendor/bin/phpunit --group mysql
+ *     TEST_MYSQL_HOST=127.0.0.1 TEST_MYSQL_USER=demo_user TEST_MYSQL_PASS=demo_password vendor/bin/phpunit --group mysql
  *
  * Optional: TEST_MYSQL_PORT (3306) and TEST_MYSQL_DATABASE (sales_system_test). The database is created for every
  * test and dropped after it, so its name must end in "_test"; the user needs rights on that database only.
