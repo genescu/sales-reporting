@@ -18,8 +18,8 @@ use PHPUnit\Framework\TestCase;
  *
  *     TEST_MYSQL_HOST=127.0.0.1 TEST_MYSQL_USER=sales_test TEST_MYSQL_PASS=… vendor/bin/phpunit --group mysql
  *
- * Optional: TEST_MYSQL_PORT (3306) and TEST_MYSQL_DATABASE (sales_system_test). The database is dropped and created
- * again for every test, so its name must end in "_test"; the user needs rights on that database only.
+ * Optional: TEST_MYSQL_PORT (3306) and TEST_MYSQL_DATABASE (sales_system_test). The database is created for every
+ * test and dropped after it, so its name must end in "_test"; the user needs rights on that database only.
  */
 #[Group('mysql')]
 final class MysqlIntegrationTest extends TestCase
@@ -63,6 +63,11 @@ final class MysqlIntegrationTest extends TestCase
     {
         if ($this->file !== '' && is_file($this->file)) {
             unlink($this->file);
+        }
+
+        // Leave nothing behind on the server: the database exists only while a test runs.
+        if (isset($this->database)) {
+            $this->database->getConnection()->exec(sprintf('DROP DATABASE IF EXISTS `%s`', $this->name));
         }
     }
 
@@ -127,7 +132,8 @@ final class MysqlIntegrationTest extends TestCase
 
         self::assertSame(['a_b'], $names($table->filter(SalesFilterRequest::toCriteria(['customer' => 'a_']))));
         self::assertSame(['a%c'], $names($table->filter(SalesFilterRequest::toCriteria(['customer' => 'a%']))));
-        self::assertSame(
+        // filter() has no ORDER BY: compare the rows as a set.
+        self::assertEqualsCanonicalizing(
             ['axb', 'a%c'],
             $names($table->filter(SalesFilterRequest::toCriteria(['price_min' => '15', 'price_max' => '30'])))
         );

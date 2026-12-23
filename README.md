@@ -160,9 +160,10 @@ TEST_MYSQL_HOST=127.0.0.1 TEST_MYSQL_USER=sales_test TEST_MYSQL_PASS=… \
 All tests pass on PHP 8.3 with fail-on-deprecation, notice, warning and risky enabled. They run on SQLite — in
 memory, plus a temporary file for an end-to-end run of the page and the endpoint on PHP's built-in server (group
 `http`). The `mysql` group runs schema, import, rollback and filters against a real server (tested on MariaDB
-10.11); it drops and recreates `TEST_MYSQL_DATABASE` (default `sales_system_test`, the name must end in `_test`)
-and is skipped when `TEST_MYSQL_HOST` is not set. `DB_*` settings exported in your shell do not reach the tests:
-`phpunit.xml.dist` clears them for the test run. No static-analysis or style tool is configured in the repository yet.
+10.11); it creates `TEST_MYSQL_DATABASE` (default `sales_system_test`, the name must end in `_test`) for every test,
+drops it afterwards and is skipped when `TEST_MYSQL_HOST` is not set. `DB_*` settings exported in your shell do
+not reach the tests: `phpunit.xml.dist` clears them for the test run. No static-analysis or style tool is
+configured in the repository yet.
 
 ---
 
